@@ -1,0 +1,1 @@
+(window.__DAYS=window.__DAYS||{})['exp32_stacked']=(window.__DAYS['exp32_stacked']||{});window.__DAYS['exp32_stacked'][145]={"top":[66893,22395],"det":[4838,22395,61711,66893,86847,93765,93767,93777,172043,195962]};

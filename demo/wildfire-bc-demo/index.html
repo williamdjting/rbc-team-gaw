@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BC Wildfire Risk Replay</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>BC wildfire risk</h1>
+      <p class="sub" id="mode-note">Replay of the 2023 fire season. Each day shows the forecast made the day before.</p>
+    </div>
+    <span class="pill" id="mode-pill">REPLAY</span>
+  </header>
+
+  <section class="stats" aria-label="Summary for the selected day">
+    <div class="card">
+      <span class="label">Forecast date</span>
+      <strong id="stat-date">–</strong>
+    </div>
+    <div class="card">
+      <span class="label">Detections recorded</span>
+      <strong id="stat-fires">–</strong>
+    </div>
+    <div class="card">
+      <span class="label" id="stat-hits-label">Flagged cells with a detection</span>
+      <strong id="stat-hits">–</strong>
+    </div>
+    <div class="card">
+      <span class="label">Precision of flagged cells</span>
+      <strong id="stat-precision">–</strong>
+      <span class="label" id="stat-precision-sub"></span>
+    </div>
+  </section>
+
+  <main class="layout">
+    <div class="map-wrap">
+      <div id="map" role="region" aria-label="Map of British Columbia"></div>
+      <ul class="legend">
+        <li><span class="dot forecast"></span> <span id="legend-forecast">Forecast fire (probability &ge; 0.311)</span></li>
+        <li><span class="dot fire"></span> <span id="legend-fires">Detection recorded that day</span></li>
+        <li><span class="dot hit"></span> Red inside orange: the forecast was right</li>
+      </ul>
+    </div>
+
+    <aside class="panel">
+      <label class="model-pick">Model shown on map
+        <select id="model"></select>
+      </label>
+
+      <div class="controls">
+        <button id="btn-play" type="button" aria-label="Play">▶ Play</button>
+        <button id="btn-step" type="button" aria-label="Next day">Next day</button>
+        <button id="btn-reset" type="button" aria-label="Back to first day">Reset</button>
+        <label>Speed
+          <select id="speed">
+            <option value="0.5">0.5 days/s</option>
+            <option value="1" selected>1 day/s</option>
+            <option value="2">2 days/s</option>
+            <option value="4">4 days/s</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="scrub">
+        <span id="scrub-label">Day</span>
+        <input id="scrub" type="range" min="0" max="0" value="0">
+      </label>
+
+      <div class="toggles">
+        <label><input id="show-forecast" type="checkbox" checked> <span id="forecast-toggle-label">Forecast fire (probability &ge; 0.311)</span></label>
+        <label><input id="show-fires" type="checkbox" checked> <span id="fires-toggle-label">Detection recorded that day</span></label>
+        <label><input id="show-centres" type="checkbox" checked> Show Fire Centres</label>
+      </div>
+
+      <h2>Daily detections, May–Sep 2023</h2>
+      <p class="hint">Click a bar to jump to that day.</p>
+      <div id="bars" class="bars" aria-label="Bar chart of detections per day"></div>
+
+      <h2>About this demo</h2>
+      <ul class="notes">
+        <li><b>Model:</b> <span id="meta-model"></span>.</li>
+        <li><b>Target:</b> <span id="meta-label"></span>. Absence of a detection does not prove no fire.</li>
+        <li><b>Timing:</b> each day is forecast from the day before, using only that earlier data.</li>
+        <li><b>Data:</b> 2023 is out-of-sample test data. This is a replay, not a live feed.</li>
+      </ul>
+    </aside>
+  </main>
+
+  <section class="results" aria-label="Experiment results">
+    <h2>Experiment results (2023 test year)</h2>
+    <div class="charts">
+      <article class="chart-card" id="chart-exp32">
+        <h3></h3>
+        <p class="chart-sub"></p>
+        <div class="chart-box"><canvas aria-label="Bar chart of next-door fires caught by each model"></canvas></div>
+        <p class="chart-note"></p>
+      </article>
+      <article class="chart-card" id="chart-exp39">
+        <h3></h3>
+        <p class="chart-sub"></p>
+        <div class="chart-box"><canvas aria-label="Line chart of watch-list catch rate by list size"></canvas></div>
+        <p class="chart-note"></p>
+      </article>
+    </div>
+  </section>
+
+  <script src="data/bc_boundary.js"></script>
+  <script src="data/fire_centres.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="data/experiments.js"></script>
+  <script src="data/cells/manifest.js"></script>
+  <script src="data/cells/summary.js?v=3"></script>
+  <script src="data/cells/cells.js?v=2"></script>
+  <script src="app.js?v=14"></script>
+  <script src="experiments.js?v=2"></script>
+</body>
+</html>

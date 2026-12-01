@@ -83,7 +83,7 @@ Full history: `docs/final-experiments-summary.md`, `docs/data-guide.md`,
 | Paper | Where | What to take from it |
 |---|---|---|
 | Porta et al., *CanadaFireSat: Toward high-resolution wildfire forecasting with multiple modalities*, ISPRS J. 2026 | [arXiv 2506.08690](https://arxiv.org/abs/2506.08690) · data code [eceo-epfl/CanadaFireSat-Data](https://github.com/eceo-epfl/CanadaFireSat-Data) · model code [eceo-epfl/CanadaFireSat-Model](https://github.com/eceo-epfl/CanadaFireSat-Model) · dataset [Hugging Face](https://huggingface.co/datasets/EPFL-ECEO/CanadaFireSat) | See below |
-| Hollmann et al., *TabPFN* | `william/week2/TabPFN.pdf` | Background for Exp 07 and Exp 28. It ties the MLP when both get the same inputs. |
+| Prior Labs, *TabPFN-3: Technical Report* (2026) | [arXiv:2605.13986](https://arxiv.org/abs/2605.13986) | Background for Exp 07 and Exp 28. It ties the MLP when both get the same inputs. |
 
 **CanadaFireSat in brief**
 

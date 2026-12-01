@@ -10,7 +10,7 @@ The script is `experiments/07_tabpfn/run_experiment.py`. It imports helpers from
 
 ## Background
 
-TabPFN (Hollmann et al., `william/week2/TabPFN.pdf`) is a pretrained transformer for tabular data. It is not trained on our data. Training rows are passed in as a *context* at prediction time, and the model predicts from that context in a single forward pass. This has two consequences here:
+TabPFN (Prior Labs, *TabPFN-3: Technical Report*, [arXiv:2605.13986](https://arxiv.org/abs/2605.13986)) is a pretrained transformer for tabular data. It is not trained on our data. Training rows are passed in as a *context* at prediction time, and the model predicts from that context in a single forward pass. This has two consequences here:
 
 - **Context size is capped.** On CPU, TabPFN-3 and later allow about 5,000 rows, and older versions about 1,000. GPU and Apple Silicon allow more. Experiment 06's undersampled training set (1.51M / 1.76M rows) is about 300× over the CPU cap.
 - **Prediction cost grows with test rows.** Every test row is scored against the full context. Scoring all ~68M rows from 2022 and 2023 is not feasible on a laptop or on the free cloud tier.

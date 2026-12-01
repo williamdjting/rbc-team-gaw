@@ -6,7 +6,7 @@ positive cell-days, occupied cells, and incident starts. Outputs are a standalon
 `notebooks/04_firms_bc_incident_diagnostics.ipynb`.
 
 ```powershell
-& C:/Users/sgurl/anaconda3/python.exe experiments/09_firms_incident_diagnostics/run_diagnostic.py
+python experiments/09_firms_incident_diagnostics/run_diagnostic.py
 ```
 
 Inputs: the FIRMS+CEMS joined detection CSV (weather columns are not used), the
@@ -67,5 +67,5 @@ Official references: [BC incident service](https://delivery.maps.gov.bc.ca/arcgi
 [NASA detection limitations](https://firms2.modaps.eosdis.nasa.gov/alerts/notes.php).
 
 ```powershell
-& C:/Users/sgurl/anaconda3/python.exe -m unittest discover -s experiments/09_firms_incident_diagnostics -p 'test_*.py' -v
+python -m unittest discover -s experiments/09_firms_incident_diagnostics -p 'test_*.py' -v
 ```

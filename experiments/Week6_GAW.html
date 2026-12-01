@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Week 6 · BC Hotspot Forecasting · GAW</title><style>
+:root {
+  color-scheme: light;
+  --bg: #f7f5f2;
+  --surface: #ffffff;
+  --surface-2: #efebe6;
+  --fg: #1c1916;
+  --fg-2: #4d4740;
+  --muted: #7a7168;
+  --rule: #ddd6ce;
+  --accent: #b8430f;
+  --accent-soft: #f6e3d8;
+  --good: #1d7a46;
+  --bad: #a3262a;
+  --series-rule: #eb6834;
+  --series-model: #2a78d6;
+  --series-old: #9a928a;
+  --band: #e6efe3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #171513;
+    --surface: #211e1b;
+    --surface-2: #2a2622;
+    --fg: #f1ede8;
+    --fg-2: #c9c1b8;
+    --muted: #9b9188;
+    --rule: #3a3530;
+    --accent: #f08a55;
+    --accent-soft: #3a2519;
+    --good: #5cc28a;
+    --bad: #f07a7d;
+    --series-rule: #d95926;
+    --series-model: #3987e5;
+    --series-old: #7d756e;
+    --band: #1f2e22;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #171513;
+  --surface: #211e1b;
+  --surface-2: #2a2622;
+  --fg: #f1ede8;
+  --fg-2: #c9c1b8;
+  --muted: #9b9188;
+  --rule: #3a3530;
+  --accent: #f08a55;
+  --accent-soft: #3a2519;
+  --good: #5cc28a;
+  --bad: #f07a7d;
+  --series-rule: #d95926;
+  --series-model: #3987e5;
+  --series-old: #7d756e;
+  --band: #1f2e22;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 17px/1.5 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+}
+.deck { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+.stage { flex: 1; position: relative; min-height: 0; }
+.slide {
+  position: absolute; inset: 0;
+  overflow-y: auto;
+  padding-block: clamp(24px, 5vh, 56px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.inner { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; min-height: 100%; }
+.kicker {
+  font: 500 12px/1 "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--accent);
+}
+h1, h2, h3 { margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+h1 { font-size: clamp(32px, 5vw, 54px); line-height: 1.08; font-weight: 700; }
+h2 { font-size: clamp(24px, 3.4vw, 36px); line-height: 1.15; font-weight: 650; }
+h3 { font-size: 17px; font-weight: 600; }
+p { margin: 0; max-width: 68ch; color: var(--fg-2); }
+.lede { font-size: clamp(17px, 2vw, 21px); color: var(--fg-2); max-width: 60ch; }
+strong { color: var(--fg); font-weight: 600; }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; color: var(--fg-2); max-width: 72ch; }
+li::marker { color: var(--accent); }
+code, .mono { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; font-size: .88em; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.grid2 > *, .grid3 > * { min-width: 0; }
+.card {
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 10px;
+  padding: 18px 20px; display: flex; flex-direction: column; gap: 8px;
+}
+.card.accent { border-left: 4px solid var(--accent); }
+.card.good { border-left: 4px solid var(--good); }
+.card.bad { border-left: 4px solid var(--bad); }
+.card p, .card li { font-size: 15.5px; }
+.tag {
+  align-self: flex-start;
+  font: 500 11px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase;
+  padding: 5px 8px; border-radius: 4px; background: var(--surface-2); color: var(--fg-2);
+}
+.tag.good { color: var(--good); }
+.tag.bad { color: var(--bad); }
+.tag.warn { color: var(--accent); }
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat .num { font: 600 clamp(30px, 4vw, 44px)/1 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: -.02em; color: var(--fg); font-variant-numeric: tabular-nums; }
+.stat .lab { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font: 500 11.5px/1.3 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); }
+tr:last-child td { border-bottom: 0; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.hi td { background: var(--accent-soft); }
+td .sub { display: block; color: var(--muted); font-size: 13px; }
+.note { font-size: 13px; color: var(--muted); max-width: 90ch; }
+.spacer { flex: 1; }
+/* bar chart */
+.bars { display: grid; gap: 7px; }
+.bar-row { display: grid; grid-template-columns: minmax(130px, 240px) 1fr 52px; gap: 10px; align-items: center; font-size: 14px; }
+.bar-row .name { color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-track { position: relative; height: 16px; }
+.bar { height: 100%; border-radius: 0 4px 4px 0; background: var(--series-model); }
+.bar.rule { background: var(--series-rule); }
+.bar-row .val { font-variant-numeric: tabular-nums; text-align: right; color: var(--fg); }
+.refline { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--fg-2); }
+.axis { display: grid; grid-template-columns: minmax(130px, 240px) 1fr 52px; gap: 10px; font-size: 12px; color: var(--muted); }
+.axis .ticks { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13.5px; color: var(--fg-2); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw.dot { border-radius: 50%; }
+/* dot plot */
+.dotplot { position: relative; overflow-x: auto; }
+.dotplot svg { width: 100%; min-width: 620px; height: auto; display: block; overflow: visible; }
+.dotplot text { fill: var(--fg-2); font: 13px "IBM Plex Sans", system-ui, sans-serif; }
+.dotplot .tick text { fill: var(--muted); font-size: 12px; }
+.dotplot .grid { stroke: var(--rule); stroke-width: 1; }
+.dotplot .band { fill: var(--band); }
+.dotplot .bandlab { fill: var(--good); font-size: 12px; font-weight: 500; }
+.dotplot .connector { stroke: var(--rule); stroke-width: 2; }
+.dotplot .pt { stroke: var(--surface); stroke-width: 2; cursor: default; }
+.dotplot .pt.rule { fill: var(--series-rule); }
+.dotplot .pt.model { fill: var(--series-model); }
+.dotplot .pt.old { fill: var(--series-old); }
+.dotplot .vlab { fill: var(--fg); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--fg); color: var(--bg);
+  padding: 6px 9px; border-radius: 6px; font-size: 13px; white-space: nowrap; transform: translate(-50%, -120%);
+}
+/* fire strip */
+.strip { display: grid; grid-template-columns: 150px repeat(5, minmax(40px, 1fr)); gap: 4px; font-size: 14px; align-items: center; max-width: 620px; }
+.strip .h { color: var(--muted); font: 500 12px "IBM Plex Mono", ui-monospace, monospace; text-align: center; }
+.strip .lab { color: var(--fg-2); }
+.cell { height: 34px; border-radius: 5px; display: grid; place-items: center; font: 500 13px "IBM Plex Mono", ui-monospace, monospace; }
+.cell.on { background: var(--series-rule); color: #fff; }
+.cell.off { background: var(--surface-2); color: var(--muted); border: 2px dashed var(--bad); }
+.cell.fill { background: var(--accent-soft); color: var(--accent); border: 2px solid var(--series-rule); }
+/* flow */
+.flow { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.flow .step { flex: 1 1 150px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.flow .step .mono { color: var(--accent); font-size: 12px; }
+.flow .step b { font-weight: 600; font-size: 15px; }
+.flow .step span:last-child { font-size: 13.5px; color: var(--muted); }
+/* chrome */
+.bar-nav {
+  display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--rule); background: var(--surface);
+  padding-block: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.bar-nav button {
+  font: 500 14px "IBM Plex Sans", system-ui, sans-serif; color: var(--fg); background: var(--surface-2);
+  border: 1px solid var(--rule); border-radius: 6px; padding: 6px 14px; cursor: pointer; min-height: 36px;
+}
+.bar-nav button:disabled { opacity: .4; cursor: default; }
+.bar-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.progress { flex: 1; height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.progress div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+.count { font: 500 13px "IBM Plex Mono", ui-monospace, monospace; color: var(--muted); min-width: 56px; text-align: right; }
+.section-name { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
+@media (max-width: 560px) {
+  body { font-size: 16px; }
+  .section-name { display: none; }
+  .bar-row, .axis { grid-template-columns: 110px 1fr 44px; }
+  .strip { grid-template-columns: 96px repeat(5, minmax(28px, 1fr)); }
+}
+@media print { body { overflow: visible; } }
+
+.slide[hidden] { display:none; }
+a { color:var(--accent); text-underline-offset:3px; }
+.controls { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+select, .utility { font:inherit; font-size:14px; padding:7px 10px; border:1px solid var(--rule); border-radius:6px; background:var(--surface); color:var(--fg); max-width:100%; }
+.formula { font:500 clamp(14px,2.1vw,23px)/1.5 "IBM Plex Mono",monospace; padding:18px; background:var(--surface-2); border-radius:8px; overflow-x:auto; }
+.axis-label { color:var(--muted); font-size:12px; }
+.bar-nav select { width:230px; }
+.interval-line { stroke:var(--series-model); stroke-width:4; }
+.zero-line { stroke:var(--accent); stroke-width:2; stroke-dasharray:5 5; }
+button,select,a { touch-action:manipulation; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.topline { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+@media(max-width:650px) { .bar-nav { gap:6px; flex-wrap:wrap; } .bar-nav select { flex:1; width:110px; } .bar-nav button { padding:6px 10px; } .progress { display:none; } .bar-nav .print-button { display:none; } .grid2 { grid-template-columns:minmax(0,1fr); } .grid3 { grid-template-columns:minmax(0,1fr); } .slide { padding-top:24px; } }
+@media print { html,body,.deck,.stage { height:auto!important; overflow:visible!important; display:block; } .slide,.slide[hidden] { display:block!important; position:relative!important; inset:auto!important; overflow:visible!important; break-after:page; padding:24px 0; } .slide:last-child { break-after:auto; } .inner { min-height:0; gap:14px; } .bar-nav,.controls { display:none!important; } h2 { font-size:27px; } .card { break-inside:avoid; } table { font-size:12px; } th,td { padding:6px 9px; } .table-wrap { overflow:visible; } .dotplot svg { min-width:0; } body { font-size:14px; background:white; color:#1c1916; } :root { --bg:white; --surface:white; --surface-2:#efebe6; --fg:#1c1916; --fg-2:#4d4740; --muted:#7a7168; --rule:#ddd6ce; --accent:#b8430f; --accent-soft:#f6e3d8; } }
+</style>
+<style>
+svg.chart { width:100%; height:auto; display:block; overflow:visible; }
+svg.chart text { fill:var(--fg-2); font:12.5px "IBM Plex Sans",system-ui,sans-serif; }
+svg.chart .tick { fill:var(--muted); font-size:11.5px; }
+svg.chart .strong { fill:var(--fg); font-weight:600; }
+.chartbox { overflow-x:auto; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; align-items:start; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 2px; }
+.chips span { font-size:12.5px; background:var(--surface-2); border:1px solid var(--rule); border-radius:999px; padding:3px 10px; color:var(--fg-2); }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+.kpi { background:var(--surface); border:1px solid var(--rule); border-radius:10px; padding:14px 16px; }
+.kpi b { display:block; font-size:32px; line-height:1.1; color:var(--fg); font-variant-numeric:tabular-nums; }
+.kpi span { color:var(--fg-2); font-size:13px; }
+.kpi.hi b { color:var(--series-model); }
+.takeaway { font-size:15px; color:var(--fg); border-left:3px solid var(--accent); padding:4px 0 4px 12px; margin-top:10px; }
+.legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:var(--fg-2); margin:2px 0 6px; }
+.legend .sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+</style></head><body><div class="deck"><main class="stage" id="stage">
+
+<section class="slide" data-section="Spread model"><div class="inner">
+<span class="kicker">Week 6 · Two-satellite label (S-NPP or NOAA-20) · 2023, every hexagon, every day</span>
+<h2>Spread model: will the fire move next door?</h2>
+<div class="grid2">
+<div class="card"><h3>Which hexagons it looks at</h3>
+<div class="legend"><span><i class="sw" style="background:var(--bad)"></i>Burning yesterday</span><span><i class="sw" style="background:transparent;border:2px solid var(--series-model)"></i>Next door (scored)</span><span><i class="sw" style="background:var(--series-model)"></i>Burns tomorrow</span></div>
+<div class="chartbox" id="spread-hex"></div>
+<div class="chips"><span>Neighbours' fire intensity</span><span>Burning neighbours</span><span>Fire size &amp; growth</span><span>Seen by NOAA-20</span><span>Burned in last 15 days</span></div></div>
+<div class="card"><h3>Next-door fires caught (of 12,188)</h3><div class="chartbox" id="spread-bars"></div>
+<p class="takeaway">Only 1 in 10 hexagons next to a fire burns the next day. The spread model finds 2.5× more of them.</p></div>
+</div>
+</div></section>
+
+<section class="slide" data-section="New-fire model"><div class="inner">
+<span class="kicker">Mentor suggestion · trained only on quiet hexagons · MLP with focal loss</span>
+<h2>New-fire model: a ranked daily watch list</h2>
+<div class="grid2">
+<div class="card"><h3>Quiet hexagons: no fire here or next door for 7 days</h3>
+<div class="legend"><span><i class="sw" style="background:var(--bad)"></i>Active fire elsewhere</span><span><i class="sw" style="background:var(--good)"></i>Top of the watch list</span><span><i class="sw" style="background:var(--surface-2)"></i>Quiet hexagon</span></div>
+<div class="chartbox" id="quiet-hex"></div>
+<div class="chips"><span>Lightning nearby</span><span>Distance to nearest fire (≤ 24 km)</span><span>Its size &amp; intensity</span><span>Fire history</span></div></div>
+<div class="card"><h3>New fires caught · hexagons listed per Fire Centre per day</h3>
+<div class="legend"><span><i class="sw" style="background:var(--series-old)"></i>General model</span><span><i class="sw" style="background:var(--good)"></i>New-fire model</span></div>
+<div class="chartbox" id="watch-bars"></div>
+<p class="takeaway">Top 50 per Fire Centre per day: <strong>12.2%</strong> of new fires (was 10.0%; +1.0 to +3.3 points)</p></div>
+</div>
+</div></section>
+
+<section class="slide" data-section="Why ERA5 didn't help"><div class="inner">
+<span class="kicker">ERA5-Land weather &amp; soil moisture · 0.1° grid · tested in the main and spread models</span>
+<h2>ERA5 is too coarse to tell hexagons apart</h2>
+<div class="grid2">
+<div class="card"><h3>One ERA5 box ≈ 76 km² ≈ 15 hexagons (5.2 km² each)</h3>
+<div class="legend"><span><i class="sw" style="background:color-mix(in srgb,var(--series-old) 45%,transparent)"></i>Same ERA5 value</span><span><i class="sw" style="background:var(--bad)"></i>The one that burns</span></div>
+<div class="chartbox" id="era5-box"></div></div>
+<div class="card"><h3>Adding ERA5 made it slightly worse</h3><div class="chartbox" id="era5-bars"></div>
+<p class="takeaway">ERA5 says <em>when</em> a region is dry, not <em>which</em> hexagon burns.</p></div>
+</div>
+</div></section>
+
+<section class="slide" data-section="Final stacked model"><div class="inner">
+<span class="kicker">Two CatBoost models in a chain · one BC-wide alert threshold chosen on 2022</span>
+<h2>Final model: stacked forecast</h2>
+<div class="chartbox" id="flow"></div>
+<div class="kpis" style="margin-top:14px">
+<div class="kpi hi"><b>0.631</b><span>F1 (rule 0.626)</span></div>
+<div class="kpi"><b>64.4%</b><span>of alerts are right</span></div>
+<div class="kpi"><b>61.8%</b><span>of fires caught</span></div>
+<div class="kpi"><b>+0.002 to +0.008</b><span>F1 gain over the rule (95%)</span></div>
+</div>
+</div></section>
+
+<section class="slide" data-section="Results by fire type"><div class="inner">
+<span class="kicker">2023 · 34.2M hexagon-days · 60,907 with fire</span>
+<h2>What each part catches</h2>
+<div class="grid2">
+<div class="card"><h3>Fires the rule can never catch</h3>
+<div class="legend"><span><i class="sw" style="background:var(--series-rule)"></i>"Fire yesterday" rule</span><span><i class="sw" style="background:var(--series-model)"></i>Stacked forecast</span><span><i class="sw" style="background:var(--good)"></i>New-fire watch list (top 50)</span></div>
+<div class="chartbox" id="type-bars"></div></div>
+<div class="card"><h3>Watch list size vs new fires caught</h3>
+<div class="legend"><span><i class="sw" style="background:var(--series-old)"></i>General model</span><span><i class="sw" style="background:var(--good)"></i>New-fire model</span></div>
+<div class="chartbox" id="watch-curve"></div>
+<p class="takeaway">Stacked forecast for yes/no alerts · new-fire watch list for quiet areas</p></div>
+</div>
+</div></section>
+
+</main><nav class="bar-nav" aria-label="Slide navigation"><button id="prev" aria-label="Previous slide">←</button><button id="next" aria-label="Next slide">→</button><select id="jump" aria-label="Jump to slide"></select><div class="progress"><div id="pbar"></div></div><span class="count" id="count" aria-live="polite"></span><button id="theme" aria-label="Toggle colour theme">Theme</button><button id="print" class="print-button">Print</button></nav></div><noscript><style>.slide{position:relative;overflow:visible}.stage,.deck{height:auto}body{overflow:auto}.bar-nav{display:none}</style><p>Charts require JavaScript.</p></noscript>
+<script>
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+function svg(w,h,label){const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.setAttribute('class','chart');s.setAttribute('role','img');s.setAttribute('aria-label',label);return s;}
+function el(s,t,a,txt){const e=document.createElementNS(NS,t);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));if(txt!==undefined)e.textContent=txt;s.append(e);return e;}
+function hex(cx,cy,r){let p='';for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-30);p+=(i?'L':'M')+(cx+r*Math.cos(a)).toFixed(1)+','+(cy+r*Math.sin(a)).toFixed(1);}return p+'Z';}
+function hexgrid(s,cols,rows,r,x0,y0,style){const w=Math.sqrt(3)*r,out=[];for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const cx=x0+i*w+(j%2?w/2:0),cy=y0+j*1.5*r;const st=style(i,j)||{};el(s,'path',{d:hex(cx,cy,r-1),fill:st.fill||'var(--surface-2)',stroke:st.stroke||'var(--rule)','stroke-width':st.sw||1});out.push({i,j,cx,cy});}return out;}
+// horizontal bars: rows=[{label,v,color,txt}]
+function bars(host,rows,{max,w=520,left=150,bh=26,gap=12,label=''}){const H=rows.length*(bh+gap)+8,s=svg(w,H,label),x=v=>left+v/max*(w-left-80);
+ rows.forEach((r,k)=>{const y=6+k*(bh+gap);el(s,'text',{x:left-10,y:y+bh/2+4,'text-anchor':'end'},r.label);el(s,'rect',{x:left,y,width:Math.max(2,x(r.v)-left),height:bh,rx:4,style:'fill:'+r.color});el(s,'text',{x:x(r.v)+8,y:y+bh/2+5,class:'strong'},r.txt);});$(host).append(s);}
+
+// slide 1: spread hex diagram
+{const s=svg(440,250,'Hexagons burning yesterday and their neighbours'),burn=new Set(['3,2','4,2','3,3','4,3','5,3']),nd=new Set(['2,1','3,1','4,1','5,2','6,3','5,4','4,4','2,3','2,2','3,4','6,2','2,4']),tom=new Set(['5,2','2,3']);
+ hexgrid(s,9,6,24,40,30,(i,j)=>{const k=i+','+j;if(burn.has(k))return{fill:'var(--bad)'};if(tom.has(k))return{fill:'var(--series-model)'};if(nd.has(k))return{stroke:'var(--series-model)',sw:2.5};return{};});
+ el(s,'text',{x:220,y:244,'text-anchor':'middle',class:'tick'},'one hexagon ≈ 5.2 km², neighbours ≈ 2.4 km apart');$('spread-hex').append(s);}
+bars('spread-bars',[{label:'"Fire yesterday" rule',v:0,color:'var(--series-rule)',txt:'0'},{label:'General model',v:621,color:'var(--series-old)',txt:'621 · 29% right'},{label:'Stacked + spread',v:1589,color:'var(--series-model)',txt:'1,589 · 36% right'}],{max:1800,label:'Next-door fires caught'});
+
+// slide 2: quiet hexagons with a distant fire
+{const s=svg(440,260,'Quiet hexagons ranked by distance to an active fire'),fire=new Set(['0,0','1,0','0,1']),top=new Set(['3,1','2,2','3,2','4,3']);
+ hexgrid(s,10,6,22,30,26,(i,j)=>{const k=i+','+j;if(fire.has(k))return{fill:'var(--bad)'};if(top.has(k))return{fill:'var(--good)'};return{};});
+ el(s,'path',{d:'M60,40 C150,40 200,90 230,140',fill:'none',stroke:'var(--muted)','stroke-dasharray':'5 4','stroke-width':1.5});
+ el(s,'text',{x:236,y:150,class:'tick'},'fire 5–24 km away → higher rank');$('quiet-hex').append(s);}
+{const N=[25,50,100,200],ref=[5.9,10.0,15.6,24.6],nf=[7.4,12.2,19.5,28.8],w=520,H=240,L=44,B=26,T=10,s=svg(w,H,'Watch list catch rate by list size'),bw=(w-L-10)/N.length,Y=v=>T+(1-v/32)*(H-T-B);
+ [0,10,20,30].forEach(t=>{el(s,'line',{x1:L,x2:w-10,y1:Y(t),y2:Y(t),stroke:'var(--rule)'});el(s,'text',{x:L-6,y:Y(t)+4,'text-anchor':'end',class:'tick'},t+'%');});
+ N.forEach((n,k)=>{const x0=L+k*bw;[[ref[k],'var(--series-old)',.14],[nf[k],'var(--good)',.52]].forEach(([v,c,o])=>{el(s,'rect',{x:x0+bw*o,y:Y(v),width:bw*.34,height:Y(0)-Y(v),rx:3,style:'fill:'+c});el(s,'text',{x:x0+bw*o+bw*.17,y:Y(v)-5,'text-anchor':'middle',class:'strong'},v.toFixed(1));});
+  el(s,'text',{x:x0+bw/2,y:H-12,'text-anchor':'middle'},'top '+n);});
+ $('watch-bars').append(s);}
+
+// slide 3: ERA5 box over hexagons
+{const r=22,s=svg(440,280,'One ERA5 grid box covering about 15 hexagons');
+ const bx=165,by=48,bwid=107,bh=173;
+ const cells=hexgrid(s,10,8,r,25,20,()=>({}));
+ cells.forEach(c=>{if(c.cx>bx&&c.cx<bx+bwid&&c.cy>by&&c.cy<by+bh)el(s,'path',{d:hex(c.cx,c.cy,r-1),style:'fill:color-mix(in srgb,var(--series-old) 45%,transparent)',stroke:'var(--rule)'});});
+ const inside=cells.filter(c=>c.cx>bx&&c.cx<bx+bwid&&c.cy>by&&c.cy<by+bh);const f=inside[Math.floor(inside.length/2)];el(s,'path',{d:hex(f.cx,f.cy,r-1),fill:'var(--bad)'});
+ el(s,'rect',{x:bx,y:by,width:bwid,height:bh,fill:'none',stroke:'var(--fg)','stroke-width':2.5,'stroke-dasharray':'7 4'});
+ el(s,'text',{x:bx+bwid+8,y:by+14,class:'strong'},'0.1° ERA5 box');el(s,'text',{x:bx+bwid+8,y:by+32,class:'tick'},'≈ 11 km × 7 km');el(s,'text',{x:bx+bwid+8,y:by+50,class:'tick'},'≈ 76 km²');
+ el(s,'text',{x:bx+bwid+8,y:by+bh-10,class:'tick'},inside.length+' hexagons, one value');$('era5-box').append(s);}
+bars('era5-bars',[{label:'Main model',v:0.625,color:'var(--series-old)',txt:'F1 0.625'},{label:'Main + ERA5',v:0.620,color:'var(--series-rule)',txt:'F1 0.620'},{label:'Spread model',v:0.264,color:'var(--series-old)',txt:'AP 0.264'},{label:'Spread + ERA5',v:0.256,color:'var(--series-rule)',txt:'AP 0.256'}],{max:0.75,label:'Effect of adding ERA5'});
+
+// slide 4: flow diagram
+{const w=980,H=230,s=svg(w,H,'Stacked forecast: inputs, spread model, main model, threshold');
+ const box=(x,y,bw,bh,fill,title,sub,dark)=>{el(s,'rect',{x,y,width:bw,height:bh,rx:12,style:'fill:'+fill});el(s,'text',{x:x+bw/2,y:y+bh/2-4,'text-anchor':'middle',style:'font-weight:700;font-size:16px;fill:'+(dark?'#fff':'var(--fg)')},title);sub.forEach((t,i)=>el(s,'text',{x:x+bw/2,y:y+bh/2+16+i*16,'text-anchor':'middle',style:'font-size:12.5px;fill:'+(dark?'#fff':'var(--fg-2)')},t));};
+ const arrow=(x1,y1,x2,y2,lab)=>{el(s,'line',{x1,y1,x2,y2,stroke:'var(--muted)','stroke-width':2.5});el(s,'path',{d:`M${x2},${y2} l-9,-5 l0,10 z`,fill:'var(--muted)',transform:`rotate(${Math.atan2(y2-y1,x2-x1)*180/Math.PI} ${x2} ${y2})`});if(lab)el(s,'text',{x:(x1+x2)/2,y:(y1+y2)/2-8,'text-anchor':'middle',class:'tick'},lab);};
+ box(10,75,190,80,'var(--surface-2)','Fire history + lightning',['21 inputs per hexagon','S-NPP, NOAA-20, CanCPLD']);
+ box(260,10,200,80,'var(--series-rule)','Spread model',['+ 8 fire-shape inputs','next-door hexagons only'],true);
+ box(520,75,200,80,'var(--series-model)','Main model',['CatBoost · 21 inputs','+ spread score'],true);
+ box(780,75,190,80,'var(--fg)','Forecast',['probability ≥ 0.311','→ fire tomorrow: yes'],true);
+ arrow(200,100,258,60);arrow(460,50,518,100);el(s,'text',{x:500,y:42,class:'tick'},'spread score');arrow(200,125,518,125);arrow(720,115,778,115);
+ el(s,'text',{x:490,y:200,'text-anchor':'middle',class:'tick'},'Training: spread score for each year comes from a spread model trained on the other years (no leakage)');
+ $('flow').append(s);}
+
+// slide 5: share caught by type + watch-list curve
+{const types=[['Spread next door',12188,0,13.0,null],['New, quiet area',5332,0,0,12.2]],w=520,left=150,bh=14,gap=4,gp=20,H=types.length*(3*(bh+gap)+gp)+20,s=svg(w,H,'Share of fires caught by fire type'),x=v=>left+v/20*(w-left-70);
+ let y=8;types.forEach(([lab,n,r,st,wl])=>{el(s,'text',{x:left-10,y:y+14,'text-anchor':'end',class:'strong'},lab);el(s,'text',{x:left-10,y:y+30,'text-anchor':'end',class:'tick'},n.toLocaleString('en-US')+' fires');
+  [[r,'var(--series-rule)'],[st,'var(--series-model)'],[wl,'var(--good)']].forEach(([v,c],k)=>{if(v===null)return;const yy=y+k*(bh+gap);el(s,'rect',{x:left,y:yy,width:Math.max(2,x(v)-left),height:bh,rx:3,style:'fill:'+c});el(s,'text',{x:x(v)+6,y:yy+11,class:'tick'},v+'%');});
+  y+=3*(bh+gap)+gp;});$('type-bars').append(s);}
+{const N=[10,25,50,100,150,200],nf=[3.6,7.4,12.2,19.5,null,28.8],ref=[3.0,5.9,10.0,15.6,20.8,24.6],w=520,H=240,L=44,R=14,T=12,B=36,s=svg(w,H,'New fires caught versus watch list size'),X=n=>L+n/200*(w-L-R),Y=v=>T+(1-v/32)*(H-T-B);
+ [0,10,20,30].forEach(t=>{el(s,'line',{x1:L,x2:w-R,y1:Y(t),y2:Y(t),stroke:'var(--rule)'});el(s,'text',{x:L-6,y:Y(t)+4,'text-anchor':'end',class:'tick'},t+'%');});
+ [0,50,100,150,200].forEach(n=>el(s,'text',{x:X(n),y:H-18,'text-anchor':'middle',class:'tick'},n));
+ const line=(vals,c)=>{const pts=N.map((n,k)=>vals[k]==null?null:[X(n),Y(vals[k])]).filter(Boolean);el(s,'path',{d:'M'+pts.map(p=>p.join(',')).join('L'),fill:'none',style:'stroke:'+c,'stroke-width':3});pts.forEach(p=>el(s,'circle',{cx:p[0],cy:p[1],r:4,style:'fill:'+c}));};
+ line(ref,'var(--series-old)');line(nf,'var(--good)');
+ el(s,'text',{x:X(200)-6,y:Y(28.8)-10,'text-anchor':'end',class:'strong'},'28.8%');el(s,'text',{x:X(200)+2,y:Y(24.6)+18,'text-anchor':'end',class:'tick'},'24.6%');
+ el(s,'text',{x:L+(w-L)/2,y:H-2,'text-anchor':'middle',class:'tick'},'hexagons listed per Fire Centre per day');$('watch-curve').append(s);}
+
+// nav
+const slides=[...document.querySelectorAll('.slide')];let current=0;
+slides.forEach((s,i)=>{s.id='slide-'+(i+1);const h=s.querySelector('h2');if(h){h.id='heading-'+(i+1);s.setAttribute('aria-labelledby',h.id);}const o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+s.dataset.section;$('jump').append(o);});
+function show(n){current=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,i)=>s.hidden=i!==current);slides[current].scrollTop=0;$('count').textContent=(current+1)+' / '+slides.length;$('jump').value=current;$('pbar').style.width=(current+1)/slides.length*100+'%';$('prev').disabled=current===0;$('next').disabled=current===slides.length-1;try{history.replaceState(null,'','#'+(current+1));}catch(e){}}
+$('prev').onclick=()=>show(current-1);$('next').onclick=()=>show(current+1);$('jump').onchange=e=>show(Number(e.target.value));
+document.addEventListener('keydown',e=>{if(e.target.closest('select,input,textarea,button,a'))return;if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(current+1);}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();show(current-1);}else if(e.key==='Home'){e.preventDefault();show(0);}else if(e.key==='End'){e.preventDefault();show(slides.length-1);}});
+$('theme').onclick=()=>{const root=document.documentElement;const dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;root.dataset.theme=dark?'light':'dark';$('theme').textContent=dark?'Dark':'Light';};
+$('print').onclick=()=>window.print();
+const initial=Number(location.hash.slice(1));show(Number.isInteger(initial)&&initial>0?initial-1:0);
+</script></body></html>

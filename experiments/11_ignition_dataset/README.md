@@ -6,12 +6,12 @@ each). Labels come from Experiment 10 (`LABEL_SPEC.md`, default label = tiers A+
 
 ```powershell
 # prerequisites: Experiment 10 labels
-& C:/Users/sgurl/anaconda3/python.exe scripts/download_bc_fire_perimeters.py
-& C:/Users/sgurl/anaconda3/python.exe experiments/10_ignition_label_fusion/build_labels.py
+python scripts/download_bc_fire_perimeters.py
+python experiments/10_ignition_label_fusion/build_labels.py
 # dataset (about 50 s); --resolution 5|6|7
-& C:/Users/sgurl/anaconda3/python.exe experiments/11_ignition_dataset/build_dataset.py
+python experiments/11_ignition_dataset/build_dataset.py
 # label counts at resolutions 5/6/7
-cd experiments/11_ignition_dataset; & C:/Users/sgurl/anaconda3/python.exe resolution_sensitivity.py
+cd experiments/11_ignition_dataset; python resolution_sensitivity.py
 ```
 
 Output (gitignored, rebuild locally): `data/ignition_dataset/res6/`

@@ -4,7 +4,7 @@ Non-learned baselines for next-day ignition on the Experiment 11 dataset (H3
 resolution 6, masked rows dropped). These are the bars the Task 5 models must clear.
 
 ```powershell
-& C:/Users/sgurl/anaconda3/python.exe experiments/12_ignition_baselines/run_baselines.py   # about 40 min
+python experiments/12_ignition_baselines/run_baselines.py   # about 40 min
 ```
 
 Needs `data/ignition_dataset/res6/` with `weather_<year>.parquet` and

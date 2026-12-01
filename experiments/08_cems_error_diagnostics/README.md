@@ -19,8 +19,7 @@ python experiments/08_cems_error_diagnostics/run_experiment.py --mode check
 python experiments/08_cems_error_diagnostics/run_experiment.py --mode saved --variants firms --maps --output experiments/08_cems_error_diagnostics/results/baseline
 ```
 
-On this machine the working interpreter is `C:/Users/sgurl/anaconda3/python.exe`;
-the bare `python` command is a Windows Store alias.
+Use any Python 3.11+ environment with the packages in the repository's `requirements.txt`.
 
 ## Paired weather experiment
 

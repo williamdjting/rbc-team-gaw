@@ -266,3 +266,10 @@ dataset_18_*.csv
 # Large week4 raw inputs (>100 MB, exceed GitHub limit)
 william/week4/*_BCWS_WX_OBS.csv
 william/week4/BCGW_*/**/*.dbf
+
+# Trained weights: ignored everywhere except the two final models (small, published as the proof of concept)
+/experiments/**/*.pt
+!/experiments/final_models/**/*.cbm
+!/experiments/final_models/**/*.pt
+# Papers kept locally for reference (third-party copyright)
+/experiments/*.pdf

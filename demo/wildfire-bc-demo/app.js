@@ -1,27 +1,58 @@
 (function () {
   "use strict";
 
+  // ---- Data loaded by script tags in index.html ----
   var BOUNDARY = window.BC_BOUNDARY;
-  var MANIFEST = window.CELL_MODELS || [];
   var SUMMARY = window.CELL_SUMMARY || {};
-  var DEFAULT_MODEL = "exp32_stacked";
+  var COMMUNITIES = (window.COMMUNITIES || []).map(function (c) { return { name: c[0], lat: c[1], lng: c[2] }; });
+  var FIRES_KEY = "exp32_stacked";       // every detection (all cells) comes from the Exp 32 day files
   var DAYS = 146;
   var START = new Date("2023-05-08T12:00:00");
-  var PIXEL_MODE_BELOW = 4;   // draw single pixels when a hexagon is narrower than this many screen pixels
+  var DEFAULT_DAY = 102;                 // 18 Aug 2023, a busy fire day
+  var DEFAULT_PLACE = "Kamloops";
+  var NEAR_KM = 20;                      // "nearby" radius for the community panel
+  var PIXEL_MODE_BELOW = 4;              // draw circles instead of hexagons when a hexagon is under 4 px wide
+  var FORECAST_COLOUR = "rgba(255,159,28,0.9)";
+  var FIRE_COLOUR = "rgba(255,45,45,0.95)";
 
-  // ---- DOM ----
+  var MODES = {
+    exp32_stacked: {
+      toggle: "Forecast for tomorrow",
+      legend: "Forecast to burn tomorrow (probability ≥ 0.311)",
+      statForecast: "Forecast to burn tomorrow",
+      statCheck: "Yesterday's forecast came true",
+      nearForecast: "Forecast to burn tomorrow within " + NEAR_KM + " km"
+    },
+    exp39_watch_list: {
+      toggle: "New-fire watch list for tomorrow",
+      legend: "On tomorrow's new-fire watch list (top 50 quiet cells per Fire Centre)",
+      statForecast: "On tomorrow's watch list",
+      statCheck: "Yesterday's watch list caught",
+      nearForecast: "Watch-list cells within " + NEAR_KM + " km"
+    }
+  };
+
   var $ = function (id) { return document.getElementById(id); };
   var els = {
-    date: $("stat-date"), fires: $("stat-fires"), hits: $("stat-hits"),
-    precision: $("stat-precision"), precisionSub: $("stat-precision-sub"), hitsLabel: $("stat-hits-label"),
-    play: $("btn-play"), step: $("btn-step"), reset: $("btn-reset"),
-    speed: $("speed"), scrub: $("scrub"), scrubLabel: $("scrub-label"),
-    model: $("model"),
-    showForecast: $("show-forecast"), showFires: $("show-fires"), showCentres: $("show-centres"),
-    forecastToggle: $("forecast-toggle-label"), firesToggle: $("fires-toggle-label"),
-    bars: $("bars"), metaModel: $("meta-model"), metaLabel: $("meta-label"),
-    legendForecast: $("legend-forecast"), legendFires: $("legend-fires")
+    alertLevel: $("alert-level"), alertText: $("alert-text"),
+    showForecast: $("show-forecast"), showFires: $("show-fires"),
+    showCommunities: $("show-communities"), showCentres: $("show-centres"),
+    forecastToggle: $("forecast-toggle-label"), legendForecast: $("legend-forecast"),
+    statFires: $("stat-fires"), statForecast: $("stat-forecast"), statForecastLabel: $("stat-forecast-label"),
+    statCheck: $("stat-check"), statCheckLabel: $("stat-check-label"), statCheckNote: $("stat-check-note"),
+    commName: $("comm-name"), commStatus: $("comm-status"), commFacts: $("comm-facts"),
+    search: $("search"), searchForm: $("search-form"), list: $("community-list"),
+    play: $("btn-play"), prev: $("btn-prev"), next: $("btn-next"), speed: $("speed"),
+    scrub: $("scrub"), scrubLabel: $("scrub-label"), bars: $("bars")
   };
+
+  function store(key, value) {
+    try {
+      if (value === undefined) return window.localStorage.getItem(key);
+      window.localStorage.setItem(key, value);
+    } catch (e) { return null; }
+    return null;
+  }
 
   // ---- Map ----
   var map = L.map("map", { zoomSnap: 0.25, minZoom: 2, maxZoom: 14, worldCopyJump: true });
@@ -33,8 +64,7 @@
     onAdd: function () {
       var btn = L.DomUtil.create("button", "leaflet-bar reset-view");
       btn.type = "button";
-      btn.textContent = "Reset to BC";
-      btn.title = "Return to the BC view";
+      btn.textContent = "Show all of BC";
       L.DomEvent.disableClickPropagation(btn);
       L.DomEvent.on(btn, "click", function () { map.fitBounds(bcBounds, { padding: [12, 12] }); });
       return btn;
@@ -43,22 +73,20 @@
   map.addControl(new ResetControl());
 
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-    maxZoom: 16,
-    attribution: "Tiles &copy; Esri, Esri Canvas World Dark Gray"
+    maxZoom: 16, attribution: "Tiles &copy; Esri"
+  }).addTo(map);
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 16, pane: "shadowPane", opacity: 0.8
   }).addTo(map);
 
-  L.geoJSON(BOUNDARY, {
-    style: { color: "#8fa3b8", weight: 1.2, fillOpacity: 0 },
-    interactive: false
-  }).addTo(map);
+  L.geoJSON(BOUNDARY, { style: { color: "#8fa3b8", weight: 1.2, fillOpacity: 0 }, interactive: false }).addTo(map);
 
   var centreLayer = L.layerGroup();
   if (window.FIRE_CENTRES) {
     L.geoJSON(window.FIRE_CENTRES, {
-      style: { color: "#f5c542", weight: 1.5, dashArray: "5 4", fillOpacity: 0, interactive: true },
+      style: { color: "#f5c542", weight: 1.3, dashArray: "5 4", fillOpacity: 0, interactive: false },
       onEachFeature: function (feature, layer) {
         var name = feature.properties.name;
-        layer.bindTooltip(name, { sticky: true, className: "cell-tip" });
         centreLayer.addLayer(layer);
         L.marker(layer.getBounds().getCenter(), {
           interactive: false,
@@ -74,79 +102,28 @@
     for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
   }
-  var N = window.CELL_COUNT;
   var XY = new Float32Array(bytes(window.CELL_XY).buffer);       // centre x, y (Web Mercator, 0..1)
   var OFF = new Int16Array(bytes(window.CELL_CORNERS).buffer);   // 6 corners as offsets from the centre
   var UNIT = window.CELL_CORNER_UNIT;
-  var HEX = window.CELL_HEX_SIZE;                                // median hexagon width (map units)
+  var HEX = window.CELL_HEX_SIZE;
 
-  var FORECAST_COLOUR = "rgba(255,159,28,0.9)";   // orange
-  var FIRE_COLOUR = "rgba(255,45,45,0.95)";       // red
-
-  // ---- Canvas layer ----
-  var HexLayer = L.Layer.extend({
-    onAdd: function (m) {
-      this._map = m;
-      this._canvas = L.DomUtil.create("canvas", "hex-canvas leaflet-zoom-hide");
-      m.getPanes().overlayPane.appendChild(this._canvas);
-      m.on("moveend zoomend resize", this.redraw, this);
-      this.redraw();
-    },
-    onRemove: function (m) {
-      m.off("moveend zoomend resize", this.redraw, this);
-      this._canvas.remove();
-    },
-    setDay: function (day) { this._day = day; this.redraw(); },
-    redraw: function () {
-      // Coalesce: at most one draw per animation frame.
-      if (this._pending) return;
-      this._pending = true;
-      var self = this;
-      requestAnimationFrame(function () { self._pending = false; self._draw(); });
-    },
-    _draw: function () {
-      var day = this._day, m = this._map;
-      if (!day || !m) return;
-      var t0 = performance.now();
-      var size = m.getSize(), w = size.x, h = size.y;
-      var cv = this._canvas;
-      if (cv.width !== w) cv.width = w;
-      if (cv.height !== h) cv.height = h;
-      L.DomUtil.setPosition(cv, m.containerPointToLayerPoint([0, 0]));
-      var ctx = cv.getContext("2d");
-      ctx.clearRect(0, 0, w, h);
-
-      var scale = 256 * Math.pow(2, m.getZoom());
-      var o = m.getPixelBounds().min, ox = o.x, oy = o.y;
-      var hexPx = HEX * scale;
-      var zoomedIn = hexPx >= PIXEL_MODE_BELOW;
-
-      // Draw a list of cells: hexagons when zoomed in (shrunk by `size`), circles when zoomed out (radius `r`).
-      var mark = function (list, colour, size, r) {
-        if (!list || !list.length) return;
-        ctx.beginPath();
-        if (zoomedIn) {
-          hexPaths(ctx, list, scale, ox, oy, size);
-        } else {
-          for (var n = 0; n < list.length; n++) {
-            var j = list[n];
-            var px = XY[2 * j] * scale - ox, py = XY[2 * j + 1] * scale - oy;
-            if (px < -4 || py < -4 || px > w + 4 || py > h + 4) continue;
-            ctx.moveTo(px + r, py);
-            ctx.arc(px, py, r, 0, 2 * Math.PI);
-          }
-        }
-        ctx.fillStyle = colour;
-        ctx.fill();
-      };
-      // Forecast (orange) underneath, detections (red) on top and smaller,
-      // so a correct forecast shows as red with an orange border.
-      if (els.showForecast.checked) mark(day.top, FORECAST_COLOUR, 1, 3.2);
-      if (els.showFires.checked) mark(day.det, FIRE_COLOUR, 0.55, 1.8);
-
-      window.__lastDrawMs = Math.round(performance.now() - t0);
-    }
-  });
+  function cellLatLng(i) {
+    var x = XY[2 * i], y = XY[2 * i + 1];
+    return [Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI, x * 360 - 180];
+  }
+  function km(lat1, lng1, lat2, lng2) {
+    var r = Math.PI / 180, dLat = (lat2 - lat1) * r, dLng = (lng2 - lng1) * r;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  function compass(lat1, lng1, lat2, lng2) {
+    var r = Math.PI / 180;
+    var y = Math.sin((lng2 - lng1) * r) * Math.cos(lat2 * r);
+    var x = Math.cos(lat1 * r) * Math.sin(lat2 * r) - Math.sin(lat1 * r) * Math.cos(lat2 * r) * Math.cos((lng2 - lng1) * r);
+    var deg = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(deg / 45) % 8];
+  }
 
   function hexPaths(ctx, list, scale, ox, oy, size) {
     var k2 = UNIT * scale * (size || 1);
@@ -159,15 +136,83 @@
     }
   }
 
+  // ---- Canvas layer: tomorrow's forecast (orange) under today's fires (red) ----
+  var HexLayer = L.Layer.extend({
+    onAdd: function (m) {
+      this._map = m;
+      this._canvas = L.DomUtil.create("canvas", "hex-canvas leaflet-zoom-hide");
+      m.getPanes().overlayPane.appendChild(this._canvas);
+      m.on("moveend zoomend resize", this.redraw, this);
+      this.redraw();
+    },
+    onRemove: function (m) { m.off("moveend zoomend resize", this.redraw, this); this._canvas.remove(); },
+    setLists: function (forecast, fires) { this._forecast = forecast; this._fires = fires; this.redraw(); },
+    redraw: function () {
+      if (this._pending) return;
+      this._pending = true;
+      var self = this;
+      requestAnimationFrame(function () { self._pending = false; self._draw(); });
+    },
+    _draw: function () {
+      var m = this._map;
+      if (!m) return;
+      var t0 = performance.now();
+      var size = m.getSize(), w = size.x, h = size.y, cv = this._canvas;
+      if (cv.width !== w) cv.width = w;
+      if (cv.height !== h) cv.height = h;
+      L.DomUtil.setPosition(cv, m.containerPointToLayerPoint([0, 0]));
+      var ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+      var scale = 256 * Math.pow(2, m.getZoom());
+      var o = m.getPixelBounds().min, ox = o.x, oy = o.y;
+      var zoomedIn = HEX * scale >= PIXEL_MODE_BELOW;
+
+      var mark = function (list, colour, size, r) {
+        if (!list || !list.length) return;
+        ctx.beginPath();
+        if (zoomedIn) {
+          hexPaths(ctx, list, scale, ox, oy, size);
+        } else {
+          for (var n = 0; n < list.length; n++) {
+            var j = list[n], px = XY[2 * j] * scale - ox, py = XY[2 * j + 1] * scale - oy;
+            if (px < -4 || py < -4 || px > w + 4 || py > h + 4) continue;
+            ctx.moveTo(px + r, py);
+            ctx.arc(px, py, r, 0, 2 * Math.PI);
+          }
+        }
+        ctx.fillStyle = colour;
+        ctx.fill();
+      };
+      if (els.showForecast.checked) mark(this._forecast, FORECAST_COLOUR, 1, 3.2);
+      if (els.showFires.checked) mark(this._fires, FIRE_COLOUR, 0.55, 1.8);
+      window.__lastDrawMs = Math.round(performance.now() - t0);
+    }
+  });
   var hexLayer = new HexLayer().addTo(map);
   centreLayer.addTo(map);
 
-  // ---- Day files: one per day, loaded on demand with a script tag ----
-  var model = null, idx = 0, playing = false, timer = null, loading = {};
+  // ---- Communities layer ----
+  var communityLayer = L.layerGroup().addTo(map);
+  var selectedMarker = null, spotMarker = null, radiusCircle = null;
+  COMMUNITIES.forEach(function (c) {
+    var mk = L.circleMarker([c.lat, c.lng], {
+      radius: 4, color: "#1b2733", weight: 1.5, fillColor: "#ffffff", fillOpacity: 1
+    });
+    mk.bindTooltip(c.name, { className: "comm-tip", direction: "top", offset: [0, -4] });
+    mk.on("click", function (e) { L.DomEvent.stopPropagation(e); select(c, false); });
+    c.marker = mk;
+    communityLayer.addLayer(mk);
+    var o = document.createElement("option");
+    o.value = c.name;
+    els.list.appendChild(o);
+  });
 
+  // ---- Day files (one per model per day, loaded on demand) ----
+  var loading = {};
   function dayFile(key, d, done) {
-    var store = (window.__DAYS = window.__DAYS || {})[key] || (window.__DAYS[key] = {});
-    if (store[d] && store[d].ready) { done(store[d]); return; }
+    if (d < 0 || d >= DAYS) { done(null); return; }
+    var cache = (window.__DAYS = window.__DAYS || {})[key] || (window.__DAYS[key] = {});
+    if (cache[d] && cache[d].ready) { done(cache[d]); return; }
     var tag = key + "/" + d;
     if (loading[tag]) { loading[tag].push(done); return; }
     loading[tag] = [done];
@@ -181,51 +226,212 @@
       var cbs = loading[tag]; delete loading[tag];
       cbs.forEach(function (f) { f(entry); });
     };
-    s.onerror = function () { delete loading[tag]; els.metaModel.textContent = "Could not load day " + (d + 1) + "."; };
+    s.onerror = function () { var cbs = loading[tag]; delete loading[tag]; cbs.forEach(function (f) { f(null); }); };
     document.body.appendChild(s);
   }
 
-  function formatDate(i) {
-    return new Date(START.getTime() + i * 86400000)
-      .toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  }
-  function pct(x) { var v = 100 * x; return (v > 0 && v < 1 ? v.toFixed(2) : v.toFixed(1)) + "%"; }
+  // ---- State ----
+  var mode = "exp32_stacked";
+  var today = DEFAULT_DAY;
+  var view = { fires: [], forecast: [] };   // cell indices: fires detected today, forecast for tomorrow
+  var place = null;                          // { name, lat, lng }
+  var playing = false, timer = null, request = 0;
 
-  function renderStats(i) {
-    var s = model.summary, fires = s.fires[i], hits = s.hits[i], cells = s.cells[i], flagged = s.flagged[i];
-    els.date.textContent = formatDate(i);
-    els.fires.textContent = fires.toLocaleString("en-CA");
-    els.hits.textContent = hits.toLocaleString("en-CA") + " / " + flagged.toLocaleString("en-CA");
-    els.precision.textContent = flagged ? pct(hits / flagged) : "–";
-    els.precisionSub.textContent = (fires ? "Recall " + pct(hits / fires) + " · " : "") +
-      (cells ? "random guess " + pct(fires / cells) : "");
-    els.scrub.value = i;
-    els.scrubLabel.textContent = "Day " + (i + 1) + " of " + DAYS + " · " + formatDate(i);
-    Array.prototype.forEach.call(els.bars.children, function (b, j) {
-      b.setAttribute("aria-current", j === i ? "true" : "false");
-    });
+  function dateOf(i, opts) {
+    return new Date(START.getTime() + i * 86400000).toLocaleDateString("en-CA", opts ||
+      { weekday: "short", month: "short", day: "numeric", year: "numeric" });
   }
+  function fmt(n) { return n.toLocaleString("en-CA"); }
+  function pct(x) { var v = 100 * x; return (v > 0 && v < 1 ? v.toFixed(1) : Math.round(v)) + "%"; }
 
-  var request = 0;
-  function goTo(i, after) {
-    idx = Math.max(0, Math.min(DAYS - 1, i));
-    var mine = ++request, key = model.key, want = idx;
-    renderStats(want);                      // stats come from the summary, so they update at once
-    dayFile(key, want, function (day) {
-      if (mine !== request || key !== model.key) return;   // a newer request replaced this one
-      hexLayer.setDay(day);
+  // Fire activity level from the season's distribution of daily fire cells (thirds).
+  var levels = (function () {
+    var f = SUMMARY[FIRES_KEY].fires.slice().sort(function (a, b) { return a - b; });
+    return { moderate: f[Math.floor(f.length / 3)], high: f[Math.floor(2 * f.length / 3)] };
+  })();
+
+  function show(i, after) {
+    today = Math.max(0, Math.min(DAYS - 1, i));
+    var mine = ++request, want = today, wantMode = mode, got = 0, fires = null, forecast = null;
+    renderNumbers();
+    var finish = function () {
+      if (++got < 2 || mine !== request) return;
+      view.fires = fires ? fires.det : [];
+      view.forecast = forecast ? forecast.top : [];
+      hexLayer.setLists(view.forecast, view.fires);
+      renderPlace();
       if (after) after();
-    });
-    if (want + 1 < DAYS) dayFile(key, want + 1, function () {});   // prefetch the next day
+    };
+    dayFile(FIRES_KEY, want, function (d) { fires = d; finish(); });           // fires detected today
+    dayFile(wantMode, want + 1, function (d) { forecast = d; finish(); });     // forecast made today for tomorrow
+    dayFile(FIRES_KEY, want + 1, function () {});                              // prefetch the next day
+    if (wantMode !== FIRES_KEY) dayFile(wantMode, want + 2, function () {});
   }
 
-  // Play waits for each day to load and draw before scheduling the next one, so nothing piles up.
+  function renderNumbers() {
+    var s32 = SUMMARY[FIRES_KEY], sm = SUMMARY[mode], t = MODES[mode];
+    var fires = s32.fires[today], hasTomorrow = today + 1 < DAYS;
+
+    // Alert strip
+    var level = fires >= levels.high ? "high" : fires >= levels.moderate ? "moderate" : "low";
+    els.alertLevel.className = "alert-level " + level;
+    els.alertLevel.textContent = "Fire activity: " + level.charAt(0).toUpperCase() + level.slice(1);
+    var byC = s32.fires_by_centre[today], names = s32.centres, top = 0;
+    for (var c = 1; c < byC.length; c++) if (byC[c] > byC[top]) top = c;
+    var parts = [dateOf(today), fmt(fires) + " fire cells detected across BC"];
+    if (fires > 0) parts.push("most in " + names[top] + " Fire Centre (" + fmt(byC[top]) + ")");
+    if (hasTomorrow) parts.push(fmt(sm.flagged[today + 1]) + (mode === FIRES_KEY ? " cells forecast to burn tomorrow" : " cells on tomorrow's new-fire watch list"));
+    els.alertText.textContent = parts.join(" · ");
+
+    // Today in BC
+    els.statFires.textContent = fmt(fires);
+    els.statForecastLabel.textContent = t.statForecast;
+    els.statForecast.textContent = hasTomorrow ? fmt(sm.flagged[today + 1]) : "–";
+    els.statCheckLabel.textContent = t.statCheck;
+    if (mode === FIRES_KEY) {
+      var fl = sm.flagged[today];
+      els.statCheck.textContent = fl ? pct(sm.hits[today] / fl) : "–";
+      els.statCheckNote.textContent = fl
+        ? fmt(sm.hits[today]) + " of the " + fmt(fl) + " cells forecast yesterday are burning today."
+        : "Nothing was forecast to burn today.";
+    } else {
+      els.statCheck.textContent = sm.hits[today] + " of " + sm.fires[today];
+      els.statCheckNote.textContent = "New fires today in quiet areas that were on yesterday's watch list.";
+    }
+
+    // Timeline
+    els.scrub.value = today;
+    els.scrubLabel.textContent = "Today: " + dateOf(today, { month: "short", day: "numeric", year: "numeric" }) +
+      (hasTomorrow ? " → forecast for " + dateOf(today + 1, { month: "short", day: "numeric" }) : "");
+    Array.prototype.forEach.call(els.bars.children, function (b, j) {
+      b.setAttribute("aria-current", j === today ? "true" : "false");
+    });
+  }
+
+  // ---- My community ----
+  function select(p, fly) {
+    place = p;
+    if (selectedMarker) selectedMarker.closeTooltip();
+    if (spotMarker) { map.removeLayer(spotMarker); spotMarker = null; }
+    if (radiusCircle) map.removeLayer(radiusCircle);
+    // Dashed circle: the "nearby" radius used in the panel.
+    radiusCircle = L.circle([p.lat, p.lng], {
+      radius: NEAR_KM * 1000, color: "#ffffff", weight: 1, dashArray: "4 4", fill: false, interactive: false
+    }).addTo(map);
+    if (p.marker) {
+      selectedMarker = p.marker;
+      store("bcww-place", p.name);
+    } else {
+      spotMarker = L.circleMarker([p.lat, p.lng], { radius: 5, color: "#000", weight: 1, fillColor: "#fff", fillOpacity: 1, interactive: false })
+        .bindTooltip("Selected spot", { className: "comm-tip", direction: "top", offset: [0, -4] })
+        .addTo(map);
+      selectedMarker = spotMarker;
+    }
+    selectedMarker.openTooltip();
+    if (fly) map.flyTo([p.lat, p.lng], 8, { duration: 0.8 });
+    renderPlace();
+  }
+
+  function renderPlace() {
+    if (!place) return;
+    els.commName.textContent = place.name;
+    var nearest = Infinity, dir = "", firesNear = 0;
+    view.fires.forEach(function (i) {
+      var ll = cellLatLng(i), d = km(place.lat, place.lng, ll[0], ll[1]);
+      if (d < nearest) { nearest = d; dir = compass(place.lat, place.lng, ll[0], ll[1]); }
+      if (d <= NEAR_KM) firesNear++;
+    });
+    var forecastNear = 0;
+    view.forecast.forEach(function (i) {
+      var ll = cellLatLng(i);
+      if (km(place.lat, place.lng, ll[0], ll[1]) <= NEAR_KM) forecastNear++;
+    });
+
+    var status, cls;
+    if (nearest <= 10) { status = "Fire nearby"; cls = "danger"; }
+    else if (nearest <= 30 || forecastNear > 0) { status = "Watch"; cls = "watch"; }
+    else { status = "No nearby activity"; cls = "ok"; }
+    els.commStatus.hidden = false;
+    els.commStatus.className = "status-pill " + cls;
+    els.commStatus.textContent = status;
+
+    var facts = [
+      ["Nearest fire today", nearest === Infinity ? "None detected" : Math.round(nearest) + " km " + dir],
+      ["Fire cells within " + NEAR_KM + " km today", fmt(firesNear)],
+      [MODES[mode].nearForecast, today + 1 < DAYS ? fmt(forecastNear) : "–"]
+    ];
+    els.commFacts.innerHTML = "";
+    facts.forEach(function (f) {
+      var li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("span");
+      a.textContent = f[0]; b.textContent = f[1];
+      li.appendChild(a); li.appendChild(b);
+      els.commFacts.appendChild(li);
+    });
+  }
+
+  function findCommunity(text) {
+    var q = (text || "").trim().toLowerCase();
+    if (!q) return null;
+    return COMMUNITIES.filter(function (c) { return c.name.toLowerCase() === q; })[0] ||
+      COMMUNITIES.filter(function (c) { return c.name.toLowerCase().indexOf(q) === 0; })[0] ||
+      COMMUNITIES.filter(function (c) { return c.name.toLowerCase().indexOf(q) >= 0; })[0] || null;
+  }
+  els.searchForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = findCommunity(els.search.value);
+    if (c) { els.search.value = c.name; select(c, true); }
+  });
+  els.search.addEventListener("change", function () {
+    var c = findCommunity(els.search.value);
+    if (c) { els.search.value = c.name; select(c, true); }
+  });
+
+  map.on("click", function (e) {
+    var lat = e.latlng.lat, lng = ((e.latlng.lng + 540) % 360) - 180;
+    select({ name: "Selected spot (" + lat.toFixed(2) + ", " + lng.toFixed(2) + ")", lat: lat, lng: lng }, false);
+  });
+
+  // ---- Mode tabs ----
+  var tabs = document.querySelectorAll(".mode");
+  function setMode(key) {
+    mode = key;
+    store("bcww-mode", key);
+    Array.prototype.forEach.call(tabs, function (t) { t.setAttribute("aria-selected", t.dataset.mode === key ? "true" : "false"); });
+    els.forecastToggle.textContent = MODES[key].toggle;
+    els.legendForecast.textContent = MODES[key].legend;
+    document.getElementById("legend-hit").hidden = key !== "exp32_stacked";   // watch-list cells are quiet, so never burning today
+    show(today);
+  }
+  Array.prototype.forEach.call(tabs, function (t) {
+    t.addEventListener("click", function () { pause(); setMode(t.dataset.mode); });
+  });
+
+  // ---- Timeline ----
+  (function buildBars() {
+    var f = SUMMARY[FIRES_KEY].fires, maxF = Math.max(1, Math.max.apply(null, f));
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < DAYS; i++) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.title = dateOf(i) + ": " + fmt(f[i]) + " fire cells";
+      b.setAttribute("aria-label", b.title);
+      b.style.height = Math.max(2, Math.round(100 * Math.sqrt(f[i] / maxF))) + "%";
+      b.dataset.index = i;
+      frag.appendChild(b);
+    }
+    els.bars.appendChild(frag);
+    els.scrub.max = DAYS - 1;
+  })();
+  els.bars.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (b && b.dataset.index) { pause(); show(parseInt(b.dataset.index, 10)); }
+  });
+
   function step() {
     if (!playing) return;
-    if (idx >= DAYS - 1) { pause(); return; }
-    goTo(idx + 1, function () {
-      if (!playing) return;
-      timer = setTimeout(step, 1000 / parseFloat(els.speed.value));
+    if (today >= DAYS - 1) { pause(); return; }
+    show(today + 1, function () {
+      if (playing) timer = setTimeout(step, 1000 / parseFloat(els.speed.value));
     });
   }
   function play() {
@@ -233,7 +439,7 @@
     playing = true;
     els.play.textContent = "❚❚ Pause";
     els.play.setAttribute("aria-label", "Pause");
-    if (idx >= DAYS - 1) goTo(0, function () { timer = setTimeout(step, 1000 / parseFloat(els.speed.value)); });
+    if (today >= DAYS - 1) show(0, function () { timer = setTimeout(step, 1000 / parseFloat(els.speed.value)); });
     else step();
   }
   function pause() {
@@ -242,76 +448,34 @@
     els.play.textContent = "▶ Play";
     els.play.setAttribute("aria-label", "Play");
   }
-
-  function buildBars() {
-    els.bars.innerHTML = "";
-    var f = model.summary.fires, maxF = Math.max(1, Math.max.apply(null, f));
-    var frag = document.createDocumentFragment();
-    for (var i = 0; i < DAYS; i++) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.title = formatDate(i) + ": " + f[i] + " detections";
-      b.setAttribute("aria-label", b.title);
-      b.style.height = Math.max(2, Math.round(100 * Math.sqrt(f[i] / maxF))) + "%";
-      b.dataset.index = i;
-      frag.appendChild(b);
-    }
-    els.bars.appendChild(frag);
-    els.scrub.max = DAYS - 1;
-  }
-  els.bars.addEventListener("click", function (e) {
-    var b = e.target.closest("button");
-    if (b && b.dataset.index) { pause(); goTo(parseInt(b.dataset.index, 10)); }
-  });
-
-  function setModel(key) {
-    pause();
-    var info = MANIFEST.filter(function (m) { return m.key === key; })[0] || { key: key, label: key };
-    var watch = key.indexOf("exp39") === 0;
-    model = { key: key, label: info.label, summary: SUMMARY[key] };
-    els.hitsLabel.textContent = watch
-      ? "Watch-list cells (top 50 quiet per Fire Centre) with a new fire"
-      : "Cells forecast fire (probability \u2265 0.311) with a detection";
-    els.metaModel.textContent = info.label;
-    els.metaLabel.textContent = watch
-      ? "Quiet cells only. Hit = a new fire on that cell (S-NPP or NOAA-20 detection)"
-      : "Every cell. Hit = a S-NPP or NOAA-20 detection that day";
-    var forecastText = watch ? "Watch list: top 50 quiet cells per Fire Centre" : "Forecast fire (probability \u2265 0.311)";
-    var firesText = watch ? "New fire recorded on a quiet cell" : "Detection recorded that day";
-    els.legendForecast.textContent = forecastText;
-    els.legendFires.textContent = firesText;
-    els.forecastToggle.textContent = forecastText;
-    els.firesToggle.textContent = firesText;
-    buildBars();
-    goTo(idx);
-  }
-
-  // ---- Wiring ----
-  MANIFEST.forEach(function (m) {
-    var o = document.createElement("option");
-    o.value = m.key; o.textContent = m.label;
-    els.model.appendChild(o);
-  });
-  els.model.addEventListener("change", function () { setModel(els.model.value); });
   els.play.addEventListener("click", function () { playing ? pause() : play(); });
-  els.step.addEventListener("click", function () { pause(); goTo(idx + 1); });
-  els.reset.addEventListener("click", function () { pause(); goTo(0); });
+  els.prev.addEventListener("click", function () { pause(); show(today - 1); });
+  els.next.addEventListener("click", function () { pause(); show(today + 1); });
   els.speed.addEventListener("change", function () { if (playing) { pause(); play(); } });
-  els.scrub.addEventListener("input", function () { pause(); goTo(parseInt(els.scrub.value, 10)); });
+  els.scrub.addEventListener("input", function () { pause(); show(parseInt(els.scrub.value, 10)); });
+
+  // ---- Layers ----
   els.showForecast.addEventListener("change", function () { hexLayer.redraw(); });
   els.showFires.addEventListener("change", function () { hexLayer.redraw(); });
+  els.showCommunities.addEventListener("change", function () {
+    if (els.showCommunities.checked) map.addLayer(communityLayer); else map.removeLayer(communityLayer);
+  });
   els.showCentres.addEventListener("change", function () {
     if (els.showCentres.checked) map.addLayer(centreLayer); else map.removeLayer(centreLayer);
   });
+
   document.addEventListener("keydown", function (e) {
-    if (!model) return;
     if (e.target && /input|select|textarea|button/i.test(e.target.tagName)) return;
     if (e.target && e.target.closest && e.target.closest("#map")) return;
     if (e.code === "Space") { e.preventDefault(); playing ? pause() : play(); }
-    if (e.code === "ArrowRight") { pause(); goTo(idx + 1); }
-    if (e.code === "ArrowLeft") { pause(); goTo(idx - 1); }
+    if (e.code === "ArrowRight") { pause(); show(today + 1); }
+    if (e.code === "ArrowLeft") { pause(); show(today - 1); }
   });
 
-  els.model.value = DEFAULT_MODEL;
-  setModel(DEFAULT_MODEL);
+  // ---- Start ----
+  var savedMode = store("bcww-mode");
+  var startPlace = findCommunity(store("bcww-place") || DEFAULT_PLACE);
+  if (startPlace) { place = startPlace; els.search.value = startPlace.name; }
+  setMode(MODES[savedMode] ? savedMode : "exp32_stacked");
+  if (startPlace) select(startPlace, false);
 })();

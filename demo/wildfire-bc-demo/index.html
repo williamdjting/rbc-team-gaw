@@ -3,120 +3,195 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BC Wildfire Risk Replay</title>
+  <title>BC Wildfire Watch</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
-  <header class="top">
-    <div>
-      <h1>BC wildfire risk</h1>
-      <p class="sub" id="mode-note">Replay of the 2023 fire season. Each day shows the forecast made the day before.</p>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🔥</span>
+      <div>
+        <h1>BC Wildfire Watch</h1>
+        <span class="demo-badge">Demo · replay of the 2023 season</span>
+      </div>
     </div>
-    <span class="pill" id="mode-pill">REPLAY</span>
+
+    <nav class="modes" role="tablist" aria-label="Forecast type">
+      <button type="button" role="tab" class="mode" data-mode="exp32_stacked" aria-selected="true">
+        Fire spread <small>Where burning fires go tomorrow</small>
+      </button>
+      <button type="button" role="tab" class="mode" data-mode="exp39_watch_list" aria-selected="false">
+        New fire forecast <small>Where new fires may start</small>
+      </button>
+    </nav>
+
+    <form class="search" id="search-form" role="search">
+      <label for="search" class="visually-hidden">Find my community</label>
+      <input id="search" list="community-list" placeholder="🔍 Find my community" autocomplete="off">
+      <datalist id="community-list"></datalist>
+    </form>
   </header>
 
-  <section class="stats" aria-label="Summary for the selected day">
-    <div class="card">
-      <span class="label">Forecast date</span>
-      <strong id="stat-date">–</strong>
-    </div>
-    <div class="card">
-      <span class="label">Detections recorded</span>
-      <strong id="stat-fires">–</strong>
-    </div>
-    <div class="card">
-      <span class="label" id="stat-hits-label">Flagged cells with a detection</span>
-      <strong id="stat-hits">–</strong>
-    </div>
-    <div class="card">
-      <span class="label">Precision of flagged cells</span>
-      <strong id="stat-precision">–</strong>
-      <span class="label" id="stat-precision-sub"></span>
-    </div>
-  </section>
+  <div class="alert-strip" id="alert-strip" role="status" aria-live="polite">
+    <span class="alert-level" id="alert-level">–</span>
+    <span id="alert-text">Loading…</span>
+  </div>
 
-  <main class="layout">
+  <main class="app">
+    <aside class="side left" aria-label="Map layers and today's numbers">
+      <section>
+        <h2>Layers</h2>
+        <div class="toggles">
+          <label><input id="show-forecast" type="checkbox" checked> <span class="swatch forecast"></span> <span id="forecast-toggle-label">Forecast for tomorrow</span></label>
+          <label><input id="show-fires" type="checkbox" checked> <span class="swatch fire"></span> Fires detected today</label>
+          <label><input id="show-communities" type="checkbox" checked> <span class="swatch community"></span> Communities</label>
+          <label><input id="show-centres" type="checkbox" checked> <span class="swatch centre"></span> Fire Centres</label>
+        </div>
+        <p class="hint">Evacuation zones, fire stations and smoke aren't in this demo. See the official links on the right.</p>
+      </section>
+
+      <section>
+        <h2>Legend</h2>
+        <ul class="legend">
+          <li><span class="dot forecast"></span> <span id="legend-forecast">Forecast to burn tomorrow</span></li>
+          <li><span class="dot fire"></span> Fire detected by satellite today</li>
+          <li id="legend-hit"><span class="dot hit"></span> Burning today and forecast to keep burning</li>
+          <li><span class="dot community"></span> Community</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Today in BC</h2>
+        <dl class="numbers">
+          <div><dt>Fire cells detected</dt><dd id="stat-fires">–</dd></div>
+          <div><dt id="stat-forecast-label">Forecast to burn tomorrow</dt><dd id="stat-forecast">–</dd></div>
+          <div><dt id="stat-check-label">Yesterday's forecast</dt><dd id="stat-check">–</dd></div>
+        </dl>
+        <p class="hint" id="stat-check-note"></p>
+      </section>
+    </aside>
+
     <div class="map-wrap">
       <div id="map" role="region" aria-label="Map of British Columbia"></div>
-      <ul class="legend">
-        <li><span class="dot forecast"></span> <span id="legend-forecast">Forecast fire (probability &ge; 0.311)</span></li>
-        <li><span class="dot fire"></span> <span id="legend-fires">Detection recorded that day</span></li>
-        <li><span class="dot hit"></span> Red inside orange: the forecast was right</li>
-      </ul>
+      <p class="map-hint">Click anywhere on the map to check that spot.</p>
+      <footer class="timeline" aria-label="Timeline">
+        <div class="tl-controls">
+          <button id="btn-prev" type="button" aria-label="Previous day">◀</button>
+          <button id="btn-play" type="button" class="play" aria-label="Play">▶ Play</button>
+          <button id="btn-next" type="button" aria-label="Next day">▶</button>
+          <label class="speed">Speed
+            <select id="speed">
+              <option value="0.5">0.5 days/s</option>
+              <option value="1" selected>1 day/s</option>
+              <option value="2">2 days/s</option>
+              <option value="4">4 days/s</option>
+            </select>
+          </label>
+        </div>
+        <div class="tl-track">
+          <div id="bars" class="bars" aria-label="Fire cells detected each day; click a bar to jump to that day"></div>
+          <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Day">
+          <div class="tl-labels">
+            <span>May 8</span>
+            <span class="tl-today" id="scrub-label">Today</span>
+            <span>Sep 30</span>
+          </div>
+        </div>
+        <div class="tl-key">
+          <span><span class="key observed"></span> observed today</span>
+          <span><span class="key forecast"></span> forecast for tomorrow</span>
+        </div>
+      </footer>
     </div>
 
-    <aside class="panel">
-      <label class="model-pick">Model shown on map
-        <select id="model"></select>
-      </label>
+    <aside class="side right" aria-label="My community and safety information">
+      <section class="community">
+        <h2>My community</h2>
+        <p class="comm-name" id="comm-name">Search for a community or click the map</p>
+        <span class="status-pill" id="comm-status" hidden></span>
+        <ul class="comm-facts" id="comm-facts"></ul>
+        <p class="hint">Model outlook from 2023 data. Not an official alert.</p>
+      </section>
 
-      <div class="controls">
-        <button id="btn-play" type="button" aria-label="Play">▶ Play</button>
-        <button id="btn-step" type="button" aria-label="Next day">Next day</button>
-        <button id="btn-reset" type="button" aria-label="Back to first day">Reset</button>
-        <label>Speed
-          <select id="speed">
-            <option value="0.5">0.5 days/s</option>
-            <option value="1" selected>1 day/s</option>
-            <option value="2">2 days/s</option>
-            <option value="4">4 days/s</option>
-          </select>
-        </label>
-      </div>
+      <section>
+        <h2>Helplines</h2>
+        <ul class="helplines">
+          <li><strong>911</strong> Emergency: fire threatening people or homes</li>
+          <li><strong>*5555</strong> Report a wildfire from a cell phone (or 1-800-663-5555)</li>
+          <li><strong>811</strong> HealthLink BC: smoke and health questions</li>
+        </ul>
+      </section>
 
-      <label class="scrub">
-        <span id="scrub-label">Day</span>
-        <input id="scrub" type="range" min="0" max="0" value="0">
-      </label>
-
-      <div class="toggles">
-        <label><input id="show-forecast" type="checkbox" checked> <span id="forecast-toggle-label">Forecast fire (probability &ge; 0.311)</span></label>
-        <label><input id="show-fires" type="checkbox" checked> <span id="fires-toggle-label">Detection recorded that day</span></label>
-        <label><input id="show-centres" type="checkbox" checked> Show Fire Centres</label>
-      </div>
-
-      <h2>Daily detections, May–Sep 2023</h2>
-      <p class="hint">Click a bar to jump to that day.</p>
-      <div id="bars" class="bars" aria-label="Bar chart of detections per day"></div>
-
-      <h2>About this demo</h2>
-      <ul class="notes">
-        <li><b>Model:</b> <span id="meta-model"></span>.</li>
-        <li><b>Target:</b> <span id="meta-label"></span>. Absence of a detection does not prove no fire.</li>
-        <li><b>Timing:</b> each day is forecast from the day before, using only that earlier data.</li>
-        <li><b>Data:</b> 2023 is out-of-sample test data. This is a replay, not a live feed.</li>
-      </ul>
+      <section>
+        <h2>Be prepared</h2>
+        <details>
+          <summary>Go-bag checklist</summary>
+          <ul class="checklist">
+            <li>Water and non-perishable food for 72 hours</li>
+            <li>Medications, prescriptions and glasses</li>
+            <li>Copies of ID, insurance and important papers</li>
+            <li>Phone charger, battery pack and a flashlight</li>
+            <li>Cash, keys, and a change of clothes</li>
+            <li>N95 masks for smoke</li>
+            <li>Supplies for pets</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Evacuation levels</summary>
+          <dl class="evac">
+            <dt><span class="lvl alert">Alert</span></dt><dd>Be ready to leave on short notice. Pack your go-bag and plan your route.</dd>
+            <dt><span class="lvl order">Order</span></dt><dd>Leave the area now. Follow the routes local officials give.</dd>
+            <dt><span class="lvl rescind">Rescind</span></dt><dd>It's safe to return. Stay alert, because an alert or order can be reissued.</dd>
+          </dl>
+        </details>
+        <details>
+          <summary>Official sources</summary>
+          <ul class="links">
+            <li><a href="https://wildfiresituation.nrs.gov.bc.ca/" target="_blank" rel="noopener">BC Wildfire Service: current fires</a></li>
+            <li><a href="https://www.emergencyinfobc.gov.bc.ca/" target="_blank" rel="noopener">EmergencyInfoBC: evacuations</a></li>
+            <li><a href="https://www2.gov.bc.ca/gov/content/safety/emergency-management/preparedbc" target="_blank" rel="noopener">PreparedBC: get ready</a></li>
+            <li><a href="https://www.drivebc.ca/" target="_blank" rel="noopener">DriveBC: road closures</a></li>
+          </ul>
+        </details>
+      </section>
     </aside>
   </main>
 
-  <section class="results" aria-label="Experiment results">
-    <h2>Experiment results (2023 test year)</h2>
-    <div class="charts">
-      <article class="chart-card" id="chart-exp32">
-        <h3></h3>
-        <p class="chart-sub"></p>
-        <div class="chart-box"><canvas aria-label="Bar chart of next-door fires caught by each model"></canvas></div>
-        <p class="chart-note"></p>
-      </article>
-      <article class="chart-card" id="chart-exp39">
-        <h3></h3>
-        <p class="chart-sub"></p>
-        <div class="chart-box"><canvas aria-label="Line chart of watch-list catch rate by list size"></canvas></div>
-        <p class="chart-note"></p>
-      </article>
-    </div>
+
+  <section class="results" aria-label="How accurate are the forecasts">
+    <details>
+      <summary>How accurate are the forecasts? (2023 test year)</summary>
+      <div class="charts">
+        <article class="chart-card" id="chart-exp32">
+          <h3></h3>
+          <p class="chart-sub"></p>
+          <div class="chart-box"><canvas aria-label="Bar chart of next-door fires caught by each model"></canvas></div>
+          <p class="chart-note"></p>
+        </article>
+        <article class="chart-card" id="chart-exp39">
+          <h3></h3>
+          <p class="chart-sub"></p>
+          <div class="chart-box"><canvas aria-label="Line chart of watch-list catch rate by list size"></canvas></div>
+          <p class="chart-note"></p>
+        </article>
+      </div>
+      <p class="hint">Fire spread uses the Exp 32 stacked model: a cell is forecast to burn when its probability is at least 0.311. New fire forecast uses the Exp 39 watch list: the 50 highest-scoring quiet cells in each Fire Centre.</p>
+    </details>
   </section>
+
+  <p class="disclaimer">Demo built from 2023 satellite data and research models. Don't use it for safety decisions. For current fires and evacuations, check BC Wildfire Service and EmergencyInfoBC.</p>
 
   <script src="data/bc_boundary.js"></script>
   <script src="data/fire_centres.js"></script>
+  <script src="data/communities.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="data/experiments.js"></script>
   <script src="data/cells/manifest.js"></script>
-  <script src="data/cells/summary.js?v=3"></script>
+  <script src="data/cells/summary.js?v=4"></script>
   <script src="data/cells/cells.js?v=2"></script>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=21"></script>
   <script src="experiments.js?v=2"></script>
 </body>
 </html>
